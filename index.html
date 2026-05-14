@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>E-Wins — Live Trading Calls</title>
+  <meta name="description" content="Join traders receiving live Telegram signals with exact entries, exits and targets. Real calls, real profits.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:        #060a0f;
+    --bg2:       #080d15;
+    --panel:     #0b1219;
+    --card:      #0e1820;
+    --accent:    #8b5cf6;
+    --accent-h:  #a78bfa;
+    --accent-dim:rgba(139,92,246,.08);
+    --accent-bdr:rgba(139,92,246,.2);
+    --green:     #00c853;
+    --green-dim: rgba(0,200,83,.08);
+    --green-bdr: rgba(0,200,83,.25);
+    --red:       #e02020;
+    --white:     #dce6f0;
+    --muted:     #4e5e6e;
+    --border:    rgba(255,255,255,.055);
+    --mono:      'Roboto Mono', monospace;
+    --head:      'Barlow Condensed', sans-serif;
+  }
+  html { scroll-behavior: smooth; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--white); overflow-x: hidden; }
+
+  /* Skip */
+  #skip-btn {
+    position: fixed; top: 16px; right: 18px; z-index: 99999;
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
+    color: rgba(255,255,255,.4); padding: 5px 13px; border-radius: 3px;
+    font-family: var(--mono); font-size: 11px; letter-spacing: .5px; cursor: pointer; transition: all .2s;
+  }
+  #skip-btn:hover { color: #fff; background: rgba(255,255,255,.1); }
+
+  /* INTRO */
+  #intro {
+    position: fixed; inset: 0; z-index: 9999; background: var(--bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: opacity .15s ease;
+  }
+  #intro.cut { opacity: 0; pointer-events: none; }
+  #intro::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+    background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0,0,0,.1) 3px, rgba(0,0,0,.1) 4px);
+  }
+
+  #intro-brand {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -47%) scale(.94);
+    z-index: 2; text-align: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity .5s ease, transform .5s ease;
+    width: 100%; padding: 0 16px;
+  }
+  #intro-brand.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+    pointer-events: auto;
+  }
+
+  .brand-row {
+    display: flex; align-items: baseline; justify-content: center;
+    gap: 14px; white-space: nowrap;
+    font-family: var(--head); font-weight: 900;
+    font-size: clamp(26px, 7.5vw, 88px);
+    letter-spacing: 2px; color: var(--white); line-height: 1;
+  }
+  #letter-e {
+    display: inline-block;
+    color: var(--accent);
+    transform: translateX(100%);
+    opacity: 0;
+    transition: transform .7s cubic-bezier(0.16, 1, 0.3, 1), opacity 1.4s ease;
+  }
+  #letter-e.arrive { transform: translateX(0); opacity: 1; }
+
+  /* NAV */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 500;
+    height: 46px; padding: 0 20px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(6,10,15,.93); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-l { display: flex; align-items: center; gap: 10px; }
+  .nav-mark {
+    width: 28px; height: 28px; border-radius: 3px; background: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--head); font-size: 13px; font-weight: 800; color: #fff;
+  }
+  .nav-name { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; color: rgba(255,255,255,.55); text-transform: uppercase; }
+  .nav-r { display: flex; align-items: center; gap: 10px; }
+  .live-pip { display: flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 10px; color: var(--green); letter-spacing: .5px; }
+  .pip-dot { width:6px; height:6px; border-radius:50%; background:var(--green); animation: pip 1.8s ease-in-out infinite; }
+  @keyframes pip { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.3;transform:scale(.65)} }
+  .btn-tg {
+    background: var(--accent); color: #fff; padding: 7px 16px; border-radius: 3px;
+    text-decoration: none; font-size: 11px; font-weight: 700; font-family: var(--mono);
+    letter-spacing: .4px; transition: background .15s, transform .1s; white-space: nowrap;
+  }
+  .btn-tg:hover { background: var(--accent-h); transform: translateY(-1px); }
+
+  /* MAIN */
+  #main { display: none; opacity: 0; transition: opacity .35s ease; }
+  #main.show { display: block; }
+  #main.fade { opacity: 1; }
+  .wrap { max-width: 1060px; margin: 0 auto; }
+  .tag { display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: var(--accent); border-left: 2px solid var(--accent); padding-left: 10px; margin-bottom: 14px; }
+  .htitle { font-family: var(--head); font-size: clamp(36px,5.5vw,60px); font-weight: 800; letter-spacing: 1.5px; line-height: 1; color: var(--white); margin-bottom: 16px; }
+  .body-text { font-size: 16px; color: var(--muted); line-height: 1.75; }
+  .fu { opacity:0; transform:translateY(22px); transition: opacity .55s ease, transform .55s ease; }
+  .fu.in { opacity:1; transform:none; }
+  .btn-cta {
+    display: inline-flex; align-items: center; gap: 10px;
+    background: var(--accent); color: #fff; padding: 15px 36px; border-radius: 3px;
+    font-size: 15px; font-weight: 700; font-family: var(--mono); letter-spacing: .3px; text-decoration: none;
+    box-shadow: 0 0 0 1px rgba(139,92,246,.35), 0 4px 24px rgba(139,92,246,.18);
+    transition: background .15s, transform .12s, box-shadow .15s;
+  }
+  .btn-cta:hover { background: var(--accent-h); transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(139,92,246,.55), 0 8px 32px rgba(139,92,246,.28); }
+  .btn-cta svg { width:19px; height:19px; flex-shrink:0; }
+
+  /* HERO */
+  #hero { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:86px 20px 60px; text-align:center; position:relative; overflow:hidden; }
+  #hero::before { content:''; position:absolute; inset:0; pointer-events:none; background-image: linear-gradient(rgba(139,92,246,.03) 1px,transparent 1px), linear-gradient(90deg,rgba(139,92,246,.03) 1px,transparent 1px); background-size:48px 48px; }
+  .hero-glow { position:absolute; pointer-events:none; width:600px; height:600px; border-radius:50%; background:radial-gradient(circle,rgba(139,92,246,.05) 0%,transparent 68%); top:50%; left:50%; transform:translate(-50%,-50%); }
+  .hero-body { position:relative; max-width:860px; }
+  .live-badge { display:inline-flex; align-items:center; gap:7px; background:var(--green-dim); border:1px solid var(--green-bdr); color:var(--green); padding:5px 14px; border-radius:2px; font-family:var(--mono); font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; margin-bottom:28px; }
+  .badge-dot { width:6px; height:6px; border-radius:50%; background:var(--green); animation:pip 1.8s ease-in-out infinite; }
+  #hero h1 { font-family:var(--head); font-size:clamp(56px,10vw,110px); font-weight:900; letter-spacing:2px; line-height:.92; color:#fff; margin-bottom:24px; }
+  #hero h1 .accent { color:var(--accent); }
+  .hero-sub { font-size:clamp(15px,2vw,18px); color:var(--muted); line-height:1.7; max-width:520px; margin:0 auto 40px; }
+  .hero-sub strong { color:var(--white); }
+
+  /* HOW */
+  #how { padding:88px 20px; text-align:center; background:var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+  .steps { display:flex; justify-content:center; margin-top:52px; position:relative; flex-wrap:wrap; gap:0; }
+  .steps-line { position:absolute; top:33px; left:0; right:0; height:1px; background:linear-gradient(90deg,var(--accent),var(--green)); opacity:.25; }
+  @media(max-width:720px){ .steps{flex-direction:column;align-items:center;gap:28px;} .steps-line{display:none;} }
+  .step { flex:1; max-width:220px; padding:0 14px; }
+  .step-num { width:66px; height:66px; border-radius:50%; border:1px solid var(--accent); background:var(--panel); display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:20px; font-weight:600; color:var(--accent); margin:0 auto 18px; box-shadow:0 0 20px rgba(139,92,246,.15); position:relative; z-index:1; }
+  .step h3 { font-size:15px; font-weight:700; color:var(--white); margin-bottom:8px; }
+  .step p   { font-size:13px; color:var(--muted); line-height:1.62; }
+
+  /* WINS CAROUSEL */
+  #wins { padding:88px 0; overflow:hidden; }
+  #wins .wins-header { text-align:center; padding:0 20px; margin-bottom:44px; }
+  .carousel-viewport { overflow:hidden; position:relative; }
+  .carousel-viewport::before,
+  .carousel-viewport::after {
+    content:''; position:absolute; top:0; bottom:0; width:80px; z-index:2; pointer-events:none;
+  }
+  .carousel-viewport::before { left:0; background:linear-gradient(90deg, var(--bg), transparent); }
+  .carousel-viewport::after  { right:0; background:linear-gradient(-90deg, var(--bg), transparent); }
+  .carousel-track {
+    display:flex; gap:12px;
+    width:max-content;
+    animation: scroll-left 32s linear infinite;
+  }
+  .carousel-track:hover { animation-play-state: paused; }
+  @keyframes scroll-left {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+  .carousel-track img {
+    height: 260px;
+    width: auto;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    object-fit: cover;
+    flex-shrink: 0;
+    display: block;
+  }
+  @media(max-width:600px){ .carousel-track img { height: 180px; } }
+
+  /* FEATURES */
+  #features { padding:88px 20px; }
+  .feat-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:44px; }
+  @media(max-width:780px){ .feat-grid{ grid-template-columns:repeat(2,1fr); } }
+  @media(max-width:480px){ .feat-grid{ grid-template-columns:1fr; } }
+  .feat-card { background:var(--card); border:1px solid var(--border); border-radius:2px; padding:26px; position:relative; overflow:hidden; transition:border-color .2s,transform .2s; }
+  .feat-card::before { content:''; position:absolute; top:0; left:0; right:0; height:1px; background:var(--accent); opacity:0; transition:opacity .2s; }
+  .feat-card:hover { border-color:var(--accent-bdr); transform:translateY(-2px); }
+  .feat-card:hover::before { opacity:1; }
+  .feat-icon { width:38px; height:38px; border-radius:2px; background:var(--accent-dim); border:1px solid var(--accent-bdr); display:flex; align-items:center; justify-content:center; margin-bottom:14px; color:var(--accent); }
+  .feat-icon svg { width:18px; height:18px; }
+  .feat-card h3 { font-size:15px; font-weight:700; color:var(--white); margin-bottom:8px; }
+  .feat-card p  { font-size:13px; color:var(--muted); line-height:1.65; }
+
+  /* FINAL */
+  #final { padding:108px 20px; text-align:center; }
+  .final-box { max-width:680px; margin:0 auto; }
+  .final-box h2 { font-family:var(--head); font-size:clamp(40px,6.5vw,72px); font-weight:900; letter-spacing:2px; line-height:1; color:#fff; margin-bottom:20px; }
+  .final-box h2 .accent { color:var(--accent); }
+  .final-box .body-text { max-width:460px; margin:0 auto 40px; }
+  .cta-note { display:block; margin-top:16px; font-family:var(--mono); font-size:10px; color:var(--muted); letter-spacing:.5px; }
+
+  /* FOOTER */
+  footer { background:var(--bg2); border-top:1px solid var(--border); padding:28px 20px; text-align:center; }
+  footer .f-brand { font-family:var(--mono); font-size:10px; letter-spacing:3px; color:rgba(139,92,246,.28); text-transform:uppercase; margin-bottom:10px; }
+  footer p { font-size:11px; color:rgba(86,98,112,.5); line-height:1.9; }
+  footer p + p { margin-top:4px; }
+  </style>
+</head>
+<body>
+
+<button id="skip-btn" onclick="skipIntro()">[ SKIP ]</button>
+
+<div id="intro">
+  <div id="intro-brand">
+    <div class="brand-row">
+      <span id="letter-e">E -</span><span>WINS</span>
+    </div>
+  </div>
+</div>
+
+<nav>
+  <div class="nav-l">
+    <div class="nav-mark">EW</div>
+    <span class="nav-name">E-Wins</span>
+  </div>
+  <div class="nav-r">
+    <div class="live-pip"><div class="pip-dot"></div>LIVE</div>
+    <a href="https://t.me/+elI_u6vqq_M3M2Zk" class="btn-tg">JOIN FREE &rarr;</a>
+  </div>
+</nav>
+
+<main id="main">
+  <section id="hero">
+    <div class="hero-glow"></div>
+    <div class="hero-body">
+      <div class="live-badge"><div class="badge-dot"></div>Signal Active Now</div>
+      <h1><span class="accent">E-WINS</span></h1>
+      <p class="hero-sub">Receive <strong>live trading calls</strong> with exact entries, stop losses and take-profit targets &mdash; delivered straight to your Telegram before the move happens.</p>
+      <a href="https://t.me/+elI_u6vqq_M3M2Zk" class="btn-cta">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.562 8.248-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.447 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.12L7.088 14.02l-2.95-.924c-.64-.201-.654-.64.136-.954l11.517-4.443c.533-.194 1 .131.771.549z"/></svg>
+        Join The Telegram
+      </a>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="fu"><div class="tag">The Process</div><h2 class="htitle">Simple As That.</h2></div>
+      <div class="steps">
+        <div class="steps-line"></div>
+        <div class="step fu">
+          <div class="step-num">01</div>
+          <h3>Join The Telegram</h3>
+          <p>One click. Instant access. No forms, no credit card.</p>
+        </div>
+        <div class="step fu">
+          <div class="step-num">02</div>
+          <h3>Find Your Strategy</h3>
+          <p>Browse the calls and pick the approach that fits your style and risk appetite.</p>
+        </div>
+        <div class="step fu">
+          <div class="step-num">03</div>
+          <h3>Receive The Call</h3>
+          <p>When a trade is live you get the full breakdown &mdash; entry, stop loss, and targets &mdash; straight to your phone.</p>
+        </div>
+        <div class="step fu">
+          <div class="step-num">04</div>
+          <h3>Profit &amp; Execute</h3>
+          <p>Place the trade and let the setup play out exactly as called.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="wins">
+    <div class="wins-header fu">
+      <div class="tag">Previous Wins</div>
+      <h2 class="htitle">Results That Speak.</h2>
+    </div>
+    <div class="carousel-viewport">
+      <div class="carousel-track" id="carousel-track">
+        <img src="images/IMG_1778.jpeg" alt="Win">
+        <img src="images/IMG_1779.jpeg" alt="Win">
+        <img src="images/IMG_1781.jpeg" alt="Win">
+        <img src="images/IMG_1782.jpeg" alt="Win">
+        <img src="images/IMG_1783.jpeg" alt="Win">
+        <img src="images/IMG_1784.jpeg" alt="Win">
+        <img src="images/IMG_1785.jpeg" alt="Win">
+        <!-- duplicated for seamless loop -->
+        <img src="images/IMG_1778.jpeg" alt="Win">
+        <img src="images/IMG_1779.jpeg" alt="Win">
+        <img src="images/IMG_1781.jpeg" alt="Win">
+        <img src="images/IMG_1782.jpeg" alt="Win">
+        <img src="images/IMG_1783.jpeg" alt="Win">
+        <img src="images/IMG_1784.jpeg" alt="Win">
+        <img src="images/IMG_1785.jpeg" alt="Win">
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="fu" style="text-align:center"><div class="tag">Membership Includes</div><h2 class="htitle">Everything You Need<br>To Trade Profitably.</h2></div>
+      <div class="feat-grid">
+        <div class="feat-card fu">
+          <div class="feat-icon"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="9" cy="11" r="1.5"/><path d="M5.5 14.5c-.9-1-1.5-2.2-1.5-3.6C4 8.2 6.2 6 9 6s5 2.2 5 4.9c0 1.4-.6 2.7-1.5 3.6"/><path d="M2.5 17C1 15.2 0 12.7 0 10 0 4.5 4 0 9 0s9 4.5 9 10c0 2.7-1 5.2-2.5 7"/></svg></div>
+          <h3>Live Trading Calls</h3>
+          <p>Real-time signals across crypto, forex, and indices &mdash; posted before the move, not after it.</p>
+        </div>
+        <div class="feat-card fu">
+          <div class="feat-icon"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="9" cy="9" r="6.5"/><circle cx="9" cy="9" r="2.5"/><path d="M9 2.5V1M9 17v-1.5M2.5 9H1M17 9h-1.5"/></svg></div>
+          <h3>Exact Entry &amp; Exit</h3>
+          <p>Every call includes a precise entry, stop-loss, and tiered take-profit levels. Nothing left to interpretation.</p>
+        </div>
+        <div class="feat-card fu">
+          <div class="feat-icon"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 15h16"/><path d="M3 15V9M7 15V6M11 15V10M15 15V3"/></svg></div>
+          <h3>Daily Market Analysis</h3>
+          <p>Pre-market briefings on key levels, macro sentiment, and what to watch before the session opens.</p>
+        </div>
+        <div class="feat-card fu">
+          <div class="feat-icon"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6.5" cy="5.5" r="2.5"/><path d="M1 17c0-3 2.5-5.5 5.5-5.5S12 14 12 17"/><circle cx="14" cy="5.5" r="2"/><path d="M12 17c0-1.6.7-3.1 1.8-4.1"/></svg></div>
+          <h3>Member Community</h3>
+          <p>Traders sharing live results, discussing setups, and holding each other accountable.</p>
+        </div>
+        <div class="feat-card fu">
+          <div class="feat-icon"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2C6.2 2 4 4.2 4 7v3.5L2 13h14l-2-2.5V7c0-2.8-2.2-5-5-5z"/><path d="M7.5 15a1.5 1.5 0 003 0"/></svg></div>
+          <h3>Instant Alerts</h3>
+          <p>Calls delivered immediately to your phone. When a setup triggers, you act &mdash; not a minute later.</p>
+        </div>
+        <div class="feat-card fu">
+          <div class="feat-icon"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 13l4.5-5 3.5 2.5 5-7"/><path d="M13 3.5H17V7.5"/></svg></div>
+          <h3>Transparent Track Record</h3>
+          <p>Every call logged with its result. Wins and losses, entries and exits &mdash; all on record.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="final">
+    <div class="wrap">
+      <div class="final-box fu">
+        <h2>Your Next Winning Trade<br>Is <span class="accent">One Click Away.</span></h2>
+        <p class="body-text">Stop watching other people profit from moves you almost made. Get the call before the candle closes.</p>
+        <a href="https://t.me/+elI_u6vqq_M3M2Zk" class="btn-cta" style="font-size:16px;padding:17px 44px">
+          <svg viewBox="0 0 24 24" fill="currentColor" style="width:20px;height:20px"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.562 8.248-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.447 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.12L7.088 14.02l-2.95-.924c-.64-.201-.654-.64.136-.954l11.517-4.443c.533-.194 1 .131.771.549z"/></svg>
+          Join The Telegram Free
+        </a>
+        <span class="cta-note">No payment required &nbsp;&middot;&nbsp; Direct access via Telegram</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p class="f-brand">E-WINS</p>
+    <p>&copy; 2025 E-Wins. All rights reserved.</p>
+    <p>Trading financial instruments involves significant risk of loss. Past performance is not indicative of future results. All signals are for educational and informational purposes only and do not constitute financial advice. Never risk more than you can afford to lose.</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  'use strict';
+  var intro   = document.getElementById('intro');
+  var brand   = document.getElementById('intro-brand');
+  var letterE = document.getElementById('letter-e');
+  var mainEl  = document.getElementById('main');
+  var skipBtn = document.getElementById('skip-btn');
+  var done = false;
+
+  function launch() {
+    if (done) return; done = true;
+    skipBtn.style.display = 'none';
+    intro.classList.add('cut');
+    mainEl.classList.add('show');
+    document.body.style.overflowY = 'auto';
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ mainEl.classList.add('fade'); }); });
+    setTimeout(function(){ intro.style.display = 'none'; }, 200);
+    initScroll();
+  }
+  window.skipIntro = launch;
+
+  document.body.style.overflowY = 'hidden';
+
+  setTimeout(function(){ brand.classList.add('show'); }, 300);
+  setTimeout(function(){ letterE.classList.add('arrive'); }, 600);
+  setTimeout(launch, 2400);
+
+  function initScroll() {
+    var els = document.querySelectorAll('.fu');
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e, i){
+        if (e.isIntersecting) {
+          setTimeout(function(){ e.target.classList.add('in'); }, i * 60);
+          io.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.1 });
+    els.forEach(function(el){ io.observe(el); });
+    document.querySelectorAll('#hero .fu').forEach(function(el){ el.classList.add('in'); });
+  }
+})();
+</script>
+</body>
+</html>
